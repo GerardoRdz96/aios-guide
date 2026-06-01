@@ -1,0 +1,824 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How to Build an AIOS</title>
+<meta name="author" content="Luis Gerardo Rodríguez García">
+<meta name="description" content="A practical, illustrated field guide to building a personal AI Operating System. 3Ms framework by Nate Herk.">
+<meta name="dcterms.creator" content="Luis Gerardo Rodríguez García">
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&display=swap');
+
+:root{
+  --ink:#16162b;
+  --ink-soft:#3c3c5a;
+  --muted:#6b6b86;
+  --indigo:#4f46e5;
+  --indigo-2:#6366f1;
+  --teal:#0d9488;
+  --teal-2:#14b8a6;
+  --amber:#e08a16;
+  --amber-2:#f59e0b;
+  --rose:#e11d6b;
+  --cream:#faf7f0;
+  --paper:#ffffff;
+  --line:#e8e2d4;
+  --line-2:#d9d2c2;
+}
+
+*{box-sizing:border-box}
+html{-webkit-print-color-adjust:exact;print-color-adjust:exact;}
+body{
+  margin:0;
+  font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;
+  color:var(--ink);
+  background:var(--cream);
+  font-size:11pt;
+  line-height:1.6;
+}
+h1,h2,h3,h4,.display{font-family:'Fraunces','Georgia',serif;font-weight:600;letter-spacing:-0.01em;color:var(--ink);}
+
+@page{ size:Letter; margin:12mm 0; }
+
+.page{
+  width:190mm;
+  margin:0 auto;
+  padding:0 16mm;
+}
+section.sheet{ break-before:page; padding-top:2mm; }
+section.sheet:first-of-type{ break-before:avoid; }
+
+/* ---------- COVER ---------- */
+.cover{
+  break-after:page;
+  height:250mm;
+  display:flex;
+  flex-direction:column;
+  justify-content:space-between;
+  background:
+    radial-gradient(1200px 600px at 78% 8%, rgba(99,102,241,.16), transparent 60%),
+    radial-gradient(900px 500px at 10% 96%, rgba(13,148,136,.14), transparent 55%),
+    var(--cream);
+  padding:20mm 16mm;
+  position:relative;
+  overflow:hidden;
+}
+.cover .kicker{
+  font-family:'Inter';font-weight:600;text-transform:uppercase;letter-spacing:.22em;
+  font-size:9.5pt;color:var(--indigo);
+}
+.cover h1{
+  font-size:46pt;line-height:1.02;margin:6mm 0 0;
+}
+.cover h1 .accent{ color:var(--indigo); }
+.cover .sub{
+  font-size:13.5pt;color:var(--ink-soft);max-width:135mm;margin-top:7mm;line-height:1.5;
+}
+.cover .hero-wrap{ display:flex;justify-content:center;align-items:center;margin:4mm 0; }
+.cover .footer-row{
+  display:flex;justify-content:space-between;align-items:flex-end;
+  border-top:1.5px solid var(--line-2);padding-top:6mm;
+  font-size:9.5pt;color:var(--muted);
+}
+.badge{
+  display:inline-flex;align-items:center;gap:7px;background:var(--paper);
+  border:1.5px solid var(--line-2);border-radius:999px;padding:5px 13px;
+  font-weight:600;font-size:9pt;color:var(--ink-soft);
+}
+.dot{width:9px;height:9px;border-radius:50%;display:inline-block;}
+
+/* ---------- TYPE ---------- */
+.eyebrow{
+  font-family:'Inter';font-weight:700;text-transform:uppercase;letter-spacing:.16em;
+  font-size:8.5pt;color:var(--indigo);margin-bottom:3mm;display:flex;align-items:center;gap:8px;
+}
+.eyebrow .num{
+  background:var(--indigo);color:#fff;border-radius:7px;width:22px;height:22px;
+  display:inline-flex;align-items:center;justify-content:center;font-size:9pt;font-weight:700;
+}
+h2.title{ font-size:25pt;line-height:1.08;margin:0 0 2.5mm; }
+h3{ font-size:15pt;margin:5mm 0 2mm;break-after:avoid; }
+h4{ font-size:12pt;margin:4mm 0 1mm;break-after:avoid; }
+.eyebrow,h2.title,.lead{break-after:avoid;}
+p{ margin:0 0 2.6mm; }
+.lead{ font-size:12pt;color:var(--ink-soft);line-height:1.5;margin-bottom:4mm; }
+strong{ color:var(--ink); font-weight:700; }
+.muted{color:var(--muted);}
+a{color:var(--indigo);text-decoration:none;}
+code{
+  font-family:'SF Mono',ui-monospace,Menlo,Consolas,monospace;font-size:9.5pt;
+  background:#efeadd;border:1px solid var(--line);border-radius:5px;padding:1px 6px;color:#3a3a63;
+}
+
+/* ---------- LAYOUT HELPERS ---------- */
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:6mm;}
+.grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:5mm;}
+.card{
+  background:var(--paper);border:1.5px solid var(--line);border-radius:14px;
+  padding:6mm 6mm;break-inside:avoid;
+}
+.card.tight{padding:5mm;}
+.card h4{margin-top:0;}
+.figure{
+  background:var(--paper);border:1.5px solid var(--line);border-radius:16px;
+  padding:5mm;margin:4mm 0;break-inside:avoid;text-align:center;
+}
+.figure svg{max-width:100%;height:auto;}
+.figcap{font-size:9pt;color:var(--muted);margin-top:3mm;text-align:center;}
+.callout{
+  border-left:4px solid var(--amber-2);background:#fdf6e9;border-radius:0 12px 12px 0;
+  padding:4mm 5mm;margin:4mm 0;break-inside:avoid;font-size:10.5pt;
+}
+.callout.indigo{border-left-color:var(--indigo);background:#f1f0ff;}
+.callout.teal{border-left-color:var(--teal);background:#e9f7f4;}
+.callout .lbl{font-weight:700;font-size:8.5pt;text-transform:uppercase;letter-spacing:.12em;color:var(--amber);display:block;margin-bottom:1mm;}
+.callout.indigo .lbl{color:var(--indigo);}
+.callout.teal .lbl{color:var(--teal);}
+
+ul.clean{margin:2mm 0 3mm;padding-left:0;list-style:none;}
+ul.clean li{position:relative;padding-left:18px;margin-bottom:1.8mm;}
+ul.clean li::before{content:"";position:absolute;left:2px;top:7px;width:7px;height:7px;border-radius:2px;background:var(--teal-2);}
+ol.steps{counter-reset:s;list-style:none;padding-left:0;margin:3mm 0;}
+ol.steps li{position:relative;padding-left:32px;margin-bottom:3mm;break-inside:avoid;}
+ol.steps li::before{
+  counter-increment:s;content:counter(s);position:absolute;left:0;top:-1px;
+  width:22px;height:22px;border-radius:50%;background:var(--indigo);color:#fff;
+  font-weight:700;font-size:9.5pt;font-family:'Inter';display:flex;align-items:center;justify-content:center;
+}
+
+table{width:100%;border-collapse:collapse;margin:4mm 0;font-size:10pt;break-inside:avoid;}
+th{background:var(--ink);color:#fff;text-align:left;padding:3mm 4mm;font-family:'Inter';font-weight:600;font-size:9.5pt;}
+th:first-child{border-radius:10px 0 0 0;}
+th:last-child{border-radius:0 10px 0 0;}
+td{padding:3mm 4mm;border-bottom:1px solid var(--line);vertical-align:top;}
+tr:nth-child(even) td{background:#fcfaf4;}
+
+.pill{display:inline-block;border-radius:999px;padding:2px 10px;font-size:8.5pt;font-weight:600;font-family:'Inter';}
+.pill.indigo{background:#e8e7ff;color:var(--indigo);}
+.pill.teal{background:#d9f2ee;color:var(--teal);}
+.pill.amber{background:#fce6c7;color:var(--amber);}
+
+.kvrow{display:flex;gap:4mm;margin-bottom:2mm;font-size:10pt;}
+.kvrow .k{font-weight:700;min-width:24mm;color:var(--indigo);font-family:'Inter';}
+
+.section-intro{max-width:160mm;}
+
+.skillcard{break-inside:avoid;background:var(--paper);border:1.5px solid var(--line);border-radius:14px;padding:5mm 6mm;margin-bottom:5mm;}
+.skillcard .cmd{font-family:'SF Mono',ui-monospace,Menlo,monospace;font-weight:700;color:var(--indigo);font-size:13pt;}
+.skillcard .tagline{color:var(--muted);font-size:9.5pt;margin-bottom:3mm;}
+.skillcard .meta{display:grid;grid-template-columns:auto 1fr;gap:2mm 4mm;font-size:9.5pt;margin-top:2mm;}
+.skillcard .meta .lbl{font-weight:700;color:var(--teal);font-family:'Inter';}
+
+.footer-note{font-size:8.5pt;color:var(--muted);border-top:1px solid var(--line);margin-top:8mm;padding-top:3mm;}
+.tm{font-size:8pt;color:var(--muted);font-style:italic;}
+</style>
+</head>
+<body>
+
+<!-- ======================= COVER ======================= -->
+<div class="cover">
+  <div>
+    <div class="kicker">A Field Guide · 2026</div>
+    <h1>How to Build<br>an <span class="accent">AIOS</span></h1>
+    <p class="sub">A practical, illustrated guide to building a personal <strong>AI Operating System</strong> &mdash; a second brain that knows your work, reaches your tools, and gets smarter every week. Built around the worked example of <strong>Servy</strong>.</p>
+  </div>
+
+  <div class="hero-wrap">
+    <!-- HERO ILLUSTRATION -->
+    <svg width="430" height="290" viewBox="0 0 430 290" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="An AI operating system: a central brain connected to modules">
+      <defs>
+        <radialGradient id="core" cx="50%" cy="42%" r="60%">
+          <stop offset="0%" stop-color="#a5b4fc"/><stop offset="55%" stop-color="#6366f1"/><stop offset="100%" stop-color="#4338ca"/>
+        </radialGradient>
+        <linearGradient id="ring" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stop-color="#14b8a6"/><stop offset="100%" stop-color="#6366f1"/>
+        </linearGradient>
+      </defs>
+      <!-- orbit rings -->
+      <ellipse cx="215" cy="150" rx="180" ry="92" stroke="#cdd6f5" stroke-width="2" fill="none"/>
+      <ellipse cx="215" cy="150" rx="120" ry="62" stroke="#dfe7d7" stroke-width="2" fill="none"/>
+      <!-- connector lines -->
+      <g stroke="url(#ring)" stroke-width="2.4" opacity="0.6">
+        <line x1="215" y1="150" x2="70" y2="92"/>
+        <line x1="215" y1="150" x2="360" y2="92"/>
+        <line x1="215" y1="150" x2="58" y2="208"/>
+        <line x1="215" y1="150" x2="372" y2="206"/>
+        <line x1="215" y1="150" x2="215" y2="54"/>
+        <line x1="215" y1="150" x2="215" y2="246"/>
+      </g>
+      <!-- core -->
+      <circle cx="215" cy="150" r="46" fill="url(#core)"/>
+      <circle cx="215" cy="150" r="46" stroke="#ffffff" stroke-width="3" opacity="0.5"/>
+      <!-- brain glyph -->
+      <path d="M200 138c-7 0-12 5-12 12s5 12 12 12M230 138c7 0 12 5 12 12s-5 12-12 12M215 128v44M203 150h24" stroke="#fff" stroke-width="3.4" stroke-linecap="round" fill="none"/>
+      <circle cx="215" cy="128" r="4.5" fill="#fff"/><circle cx="203" cy="150" r="4" fill="#fff"/><circle cx="227" cy="150" r="4" fill="#fff"/><circle cx="215" cy="172" r="4" fill="#fff"/>
+      <!-- module nodes with drawn icons -->
+      <g>
+        <rect x="40" y="70" width="60" height="44" rx="11" fill="#fff" stroke="#6366f1" stroke-width="2"/>
+        <g transform="translate(70,92)" stroke="#6366f1" stroke-width="2.2" fill="none" stroke-linecap="round"><circle r="8"/><circle r="3" fill="#6366f1" stroke="none"/><line x1="0" y1="-12" x2="0" y2="-8"/><line x1="0" y1="12" x2="0" y2="8"/><line x1="-12" y1="0" x2="-8" y2="0"/><line x1="12" y1="0" x2="8" y2="0"/><line x1="-8.5" y1="-8.5" x2="-5.7" y2="-5.7"/><line x1="8.5" y1="8.5" x2="5.7" y2="5.7"/><line x1="8.5" y1="-8.5" x2="5.7" y2="-5.7"/><line x1="-8.5" y1="8.5" x2="-5.7" y2="5.7"/></g>
+
+        <rect x="330" y="70" width="60" height="44" rx="11" fill="#fff" stroke="#14b8a6" stroke-width="2"/>
+        <g transform="translate(360,92)" stroke="#14b8a6" stroke-width="2.2" fill="none" stroke-linejoin="round"><path d="M-12 -9 H-2 a3 3 0 0 1 2 1 a3 3 0 0 1 2 -1 H12 V9 H2 a2 2 0 0 0 -2 1 a2 2 0 0 0 -2 -1 H-12 Z"/><line x1="0" y1="-8" x2="0" y2="9"/></g>
+
+        <rect x="28" y="186" width="60" height="44" rx="11" fill="#fff" stroke="#f59e0b" stroke-width="2"/>
+        <g transform="translate(58,208)" stroke="#f59e0b" stroke-width="2.2" fill="none" stroke-linejoin="round"><path d="M-12 -8 H12 V5 H-1 L-7 11 V5 H-12 Z"/><circle cx="-5" cy="-1.5" r="1.3" fill="#f59e0b" stroke="none"/><circle cx="0" cy="-1.5" r="1.3" fill="#f59e0b" stroke="none"/><circle cx="5" cy="-1.5" r="1.3" fill="#f59e0b" stroke="none"/></g>
+
+        <rect x="342" y="184" width="60" height="44" rx="11" fill="#fff" stroke="#e11d6b" stroke-width="2"/>
+        <g transform="translate(372,206)" stroke="#e11d6b" stroke-width="2.3" fill="none" stroke-linecap="round"><circle r="11"/><line x1="0" y1="0" x2="0" y2="-6.5"/><line x1="0" y1="0" x2="5" y2="2.5"/></g>
+
+        <rect x="185" y="32" width="60" height="44" rx="11" fill="#fff" stroke="#6366f1" stroke-width="2"/>
+        <g transform="translate(215,54)" stroke="#6366f1" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M-1.5 -11 a8 8 0 0 0 -8.5 8 a6 6 0 0 0 0.5 9.5 a7 7 0 0 0 8 3.5 Z"/><path d="M1.5 -11 a8 8 0 0 1 8.5 8 a6 6 0 0 1 -0.5 9.5 a7 7 0 0 1 -8 3.5 Z"/></g>
+
+        <rect x="185" y="224" width="60" height="44" rx="11" fill="#fff" stroke="#14b8a6" stroke-width="2"/>
+        <g transform="translate(215,246)" stroke="#14b8a6" stroke-width="2.4" fill="none"><rect x="-12" y="-5.5" width="14" height="11" rx="5.5"/><rect x="-2" y="-5.5" width="14" height="11" rx="5.5"/></g>
+      </g>
+    </svg>
+  </div>
+
+  <div class="footer-row">
+    <div>
+      <span class="badge"><span class="dot" style="background:var(--indigo)"></span> Mindset · Method · Machine</span>
+    </div>
+    <div style="text-align:right">
+      <div style="font-weight:700;color:var(--ink-soft)">by Luis Gerardo Rodríguez García</div>
+      <div>Built with Servy · 3Ms framework by Nate Herk</div>
+    </div>
+  </div>
+</div>
+
+<!-- ======================= WHAT IS AN AIOS ======================= -->
+<section class="sheet">
+<div class="page">
+  <div class="eyebrow"><span class="num">1</span> The big idea</div>
+  <h2 class="title">What is an AIOS?</h2>
+  <p class="lead">An <strong>AI Operating System</strong> is not a chatbot. It is a persistent system that knows who you are, reaches the tools you work in, knows how to do real tasks, and runs some of them without being asked. Think less &ldquo;ask a question, get an answer&rdquo; and more <strong>a coworker who never forgets, never sleeps, and gets a little smarter every week.</strong></p>
+
+  <div class="grid2">
+    <div class="card">
+      <h4>A chatbot</h4>
+      <ul class="clean">
+        <li>Forgets everything between sessions</li>
+        <li>Knows nothing about your business</li>
+        <li>Can&rsquo;t reach your email, calendar, or files</li>
+        <li>Waits for you to type</li>
+        <li>Same blank slate every time</li>
+      </ul>
+    </div>
+    <div class="card" style="border-color:var(--indigo-2);background:#f7f7ff;">
+      <h4 style="color:var(--indigo)">An AIOS</h4>
+      <ul class="clean">
+        <li>Remembers your work across every session</li>
+        <li>Carries your role, voice, and priorities</li>
+        <li>Reaches your real tools (CLI &gt; API &gt; MCP)</li>
+        <li>Runs scheduled tasks on its own</li>
+        <li>Compounds &mdash; knowledge builds up, never resets</li>
+      </ul>
+    </div>
+  </div>
+
+  <h3>The four questions an AIOS must answer</h3>
+  <p>Everything in this guide maps to one of four questions. They are the <strong>Four Cs</strong>, and they are how you measure whether your AIOS is actually built (Section 3).</p>
+  <table>
+    <tr><th>Question</th><th>The &ldquo;C&rdquo;</th><th>What it means</th></tr>
+    <tr><td>Does it know my world?</td><td><span class="pill indigo">Context</span></td><td>Your identity, role, voice, priorities, decisions, knowledge</td></tr>
+    <tr><td>Can it reach my stuff?</td><td><span class="pill teal">Connections</span></td><td>Email, calendar, chat, files, repos &mdash; the systems you live in</td></tr>
+    <tr><td>Does it know how to work?</td><td><span class="pill amber">Capabilities</span></td><td>Skills and agents &mdash; reusable ways of getting things done</td></tr>
+    <tr><td>Does it run on its own?</td><td><span class="pill indigo">Cadence</span></td><td>Schedules, hooks, recurring rituals &mdash; work without being asked</td></tr>
+  </table>
+
+  <div class="callout indigo">
+    <span class="lbl">The mental model</span>
+    Below the four Cs sits one operator brain: the <strong>3Ms</strong> &mdash; Mindset, Method, Machine. The 3Ms are <em>how you think</em> about building automation. The 4Cs are <em>how you measure</em> what you&rsquo;ve built. Master both and the rest is assembly.
+  </div>
+
+  <div class="footer-note">This guide uses <strong>Servy</strong> &mdash; a working personal AIOS &mdash; as its running example. Every framework, file, and skill named here is real.</div>
+</div>
+</section>
+
+<!-- ======================= THE 3Ms ======================= -->
+<section class="sheet">
+<div class="page">
+  <div class="eyebrow"><span class="num">2</span> The operator brain</div>
+  <h2 class="title">The 3Ms &mdash; Mindset, Method, Machine</h2>
+  <p class="lead section-intro">Before you build anything, you need a way of thinking about automation. The 3Ms are three layers: <strong>Mindset</strong> (how to think), <strong>Method</strong> (how to decide), and <strong>Machine</strong> (how to build and operate). They stack &mdash; each rests on the one below.</p>
+  <div class="callout teal"><span class="lbl">Credit</span>The 3Ms framework &mdash; <em>The Three Ms of AI&trade;</em> &mdash; was created by <strong>Nate Herk</strong>. This guide applies and explains it; all credit for the framework is his.</div>
+
+  <div class="figure">
+    <!-- 3Ms STACK -->
+    <svg width="520" height="270" viewBox="0 0 520 270" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The three Ms stacked: Mindset, Method, Machine">
+      <defs>
+        <linearGradient id="m1" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#6366f1"/><stop offset="1" stop-color="#818cf8"/></linearGradient>
+        <linearGradient id="m2" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#0d9488"/><stop offset="1" stop-color="#2dd4bf"/></linearGradient>
+        <linearGradient id="m3" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#e08a16"/><stop offset="1" stop-color="#fbbf24"/></linearGradient>
+      </defs>
+      <!-- layer 3 machine (bottom widest) -->
+      <rect x="40" y="180" width="440" height="66" rx="14" fill="url(#m3)"/>
+      <text x="70" y="210" font-family="Fraunces,serif" font-size="22" font-weight="600" fill="#fff">Machine</text>
+      <text x="70" y="231" font-family="Inter" font-size="12.5" fill="#fff" opacity="0.95">How to build &amp; operate &mdash; Lego steps, Bike Method, kill switch</text>
+      <!-- layer 2 method -->
+      <rect x="80" y="104" width="360" height="66" rx="14" fill="url(#m2)"/>
+      <text x="110" y="134" font-family="Fraunces,serif" font-size="22" font-weight="600" fill="#fff">Method</text>
+      <text x="110" y="155" font-family="Inter" font-size="12.5" fill="#fff" opacity="0.95">How to decide &mdash; Eliminate, Automate, Delegate</text>
+      <!-- layer 1 mindset (top narrowest) -->
+      <rect x="120" y="28" width="280" height="66" rx="14" fill="url(#m1)"/>
+      <text x="150" y="58" font-family="Fraunces,serif" font-size="22" font-weight="600" fill="#fff">Mindset</text>
+      <text x="150" y="79" font-family="Inter" font-size="12.5" fill="#fff" opacity="0.95">How to think &mdash; the Default Shift</text>
+    </svg>
+    <div class="figcap">The 3Ms stack &mdash; you internalize them top-down, you apply them bottom-up.</div>
+  </div>
+
+  <div class="callout">
+    <span class="lbl">The governing principle</span>
+    <strong>Boring is beautiful.</strong> The best automation is the one you barely notice. Start by eliminating what doesn&rsquo;t need to exist, then automate what&rsquo;s left with the <em>least</em> AI possible. Predictable beats clever. Workflows beat agents.
+  </div>
+
+  <!-- MINDSET -->
+  <h3 style="color:var(--indigo)">M1 &middot; Mindset &mdash; how to think</h3>
+  <div class="grid2">
+    <div class="card tight">
+      <h4>The Default Shift</h4>
+      <p>Before doing any task the old way, ask: <strong>&ldquo;To what extent can AI be leveraged here?&rdquo;</strong> Maybe 80%, maybe 10% &mdash; you don&rsquo;t know until you ask. If it can&rsquo;t do all of it, ask how it could assist with the first 30%.</p>
+    </div>
+    <div class="card tight">
+      <h4>The Function Breakdown</h4>
+      <p>Your job is a set of tiny tasks. Don&rsquo;t automate your whole role &mdash; automate one small piece, then another, then chain them. One small task a day compounds into hundreds over six months.</p>
+    </div>
+    <div class="card tight">
+      <h4>The Curiosity Rule</h4>
+      <p>Never accept AI output without asking why. <strong>Dark code</strong> &mdash; automation you don&rsquo;t understand &mdash; is a liability, not an asset. Treat AI as a mentor, not a vending machine.</p>
+    </div>
+    <div class="card tight">
+      <h4>Expect the Dip</h4>
+      <p>Expect ~20% less output for the first week or two as you learn. Then your baseline doubles. <strong>Fail fast, learn faster</strong> &mdash; get to your first 10 mistakes safely and quickly. That&rsquo;s where the learning lives.</p>
+    </div>
+  </div>
+
+  <h3 style="color:var(--teal);margin-top:9mm">M2 &middot; Method &mdash; how to decide</h3>
+  <p>Once you think in terms of leverage, Method tells you <strong>what to build and how far to push it.</strong></p>
+
+  <h4>EAD &mdash; Eliminate, Automate, Delegate (in that order)</h4>
+  <ol class="steps">
+    <li><strong>Eliminate first.</strong> &ldquo;What happens if we just stop doing this?&rdquo; If nobody notices, kill it. Never automate waste.</li>
+    <li><strong>Automate second</strong> &mdash; using the 60/30/10 Golden Rule below.</li>
+    <li><strong>Delegate third.</strong> Too complex, too variable, or too judgment-heavy? Hand it to a person. Not everything should be automated.</li>
+  </ol>
+
+  <div class="grid2" style="align-items:center;">
+    <div class="figure" style="margin:0;">
+      <!-- 60/30/10 DONUT -->
+      <svg width="220" height="220" viewBox="0 0 220 220" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="60 percent automated, 30 percent AI assisted, 10 percent manual">
+        <circle cx="110" cy="110" r="80" fill="none" stroke="#e8e2d4" stroke-width="34"/>
+        <!-- 60% indigo -->
+        <circle cx="110" cy="110" r="80" fill="none" stroke="#6366f1" stroke-width="34"
+          stroke-dasharray="301.6 502.6" transform="rotate(-90 110 110)"/>
+        <!-- 30% teal starts at 60% -->
+        <circle cx="110" cy="110" r="80" fill="none" stroke="#14b8a6" stroke-width="34"
+          stroke-dasharray="150.8 502.6" stroke-dashoffset="-301.6" transform="rotate(-90 110 110)"/>
+        <!-- 10% amber -->
+        <circle cx="110" cy="110" r="80" fill="none" stroke="#f59e0b" stroke-width="34"
+          stroke-dasharray="50.3 502.6" stroke-dashoffset="-452.4" transform="rotate(-90 110 110)"/>
+        <text x="110" y="104" text-anchor="middle" font-family="Fraunces,serif" font-size="22" font-weight="700" fill="#16162b">60/30/10</text>
+        <text x="110" y="124" text-anchor="middle" font-family="Inter" font-size="10" fill="#6b6b86">Golden Rule</text>
+      </svg>
+    </div>
+    <div>
+      <div class="kvrow"><span class="k" style="color:var(--indigo)">~60%</span> <span>Fully automated &mdash; no human touch</span></div>
+      <div class="kvrow"><span class="k" style="color:var(--teal)">~30%</span> <span>AI-assisted &mdash; AI does the work, a human reviews</span></div>
+      <div class="kvrow"><span class="k" style="color:var(--amber)">~10%</span> <span>Stays manual &mdash; too nuanced, risky, or rare</span></div>
+      <p class="muted" style="font-size:9.5pt;margin-top:3mm;">Not every task wants to be 100% automated. The 10% you leave alone is a feature, not a failure.</p>
+    </div>
+  </div>
+
+  <h4>Map the process &mdash; five elements</h4>
+  <p>If you can&rsquo;t explain it to a person, you can&rsquo;t explain it to an AI. Every process breaks into: <strong>Trigger</strong> (what kicks it off) &rarr; <strong>Data Sources</strong> &rarr; <strong>Transformations</strong> &rarr; <strong>Decision Points</strong> &rarr; <strong>Destination</strong>.</p>
+
+  <h4>The Autonomy Spectrum &mdash; default to the lowest level that works</h4>
+  <div class="figure">
+    <!-- AUTONOMY LADDER -->
+    <svg width="540" height="150" viewBox="0 0 540 150" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Autonomy levels L0 to L4">
+      <defs><linearGradient id="lad" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#94d3cb"/><stop offset="1" stop-color="#e11d6b"/></linearGradient></defs>
+      <line x1="40" y1="110" x2="500" y2="110" stroke="#d9d2c2" stroke-width="3"/>
+      <polygon points="500,110 488,104 488,116" fill="#d9d2c2"/>
+      <g font-family="Inter" text-anchor="middle">
+        <g><circle cx="60"  cy="110" r="13" fill="#0d9488"/><text x="60"  y="114" fill="#fff" font-size="10" font-weight="700">L0</text><text x="60"  y="80" font-size="10.5" font-weight="600" fill="#16162b">Manual</text><text x="60"  y="138" font-size="9" fill="#6b6b86">no AI</text></g>
+        <g><circle cx="170" cy="110" r="13" fill="#3aa99c"/><text x="170" y="114" fill="#fff" font-size="10" font-weight="700">L1</text><text x="170" y="80" font-size="10.5" font-weight="600" fill="#16162b">Suggested</text><text x="170" y="138" font-size="9" fill="#6b6b86">AI suggests</text></g>
+        <g><circle cx="280" cy="110" r="13" fill="#6366f1"/><text x="280" y="114" fill="#fff" font-size="10" font-weight="700">L2</text><text x="280" y="80" font-size="10.5" font-weight="600" fill="#16162b">Drafted</text><text x="280" y="138" font-size="9" fill="#6b6b86">AI drafts</text></g>
+        <g><circle cx="390" cy="110" r="13" fill="#a93f9e"/><text x="390" y="114" fill="#fff" font-size="10" font-weight="700">L3</text><text x="390" y="80" font-size="10.5" font-weight="600" fill="#16162b">Supervised</text><text x="390" y="138" font-size="9" fill="#6b6b86">human validates</text></g>
+        <g><circle cx="480" cy="110" r="13" fill="#e11d6b"/><text x="480" y="114" fill="#fff" font-size="10" font-weight="700">L4</text><text x="480" y="80" font-size="10.5" font-weight="600" fill="#16162b">Autonomous</text><text x="480" y="138" font-size="9" fill="#6b6b86">end-to-end</text></g>
+      </g>
+    </svg>
+    <div class="figcap">Most people jump straight to L4. That&rsquo;s where things go wrong. Start low, earn each level.</div>
+  </div>
+
+  <h4>Tie it to a KPI &mdash; the three buckets</h4>
+  <p>If your automation doesn&rsquo;t move one of these, stop building it: <span class="pill indigo">Get more customers</span> &nbsp; <span class="pill teal">Make each customer worth more</span> &nbsp; <span class="pill amber">Cut costs</span>.</p>
+
+  <h3 style="color:var(--amber);margin-top:9mm">M3 &middot; Machine &mdash; how to build &amp; operate</h3>
+  <p>Method decided <em>what</em>. Machine is <em>how you build it without it falling apart.</em></p>
+
+  <div class="grid2">
+    <div class="card tight">
+      <h4>The Lego Principle</h4>
+      <p>Smallest possible steps &mdash; one input, one output per block. Start with <strong>zero-AI steps first</strong> (fetch, format, route), then layer in AI only where it&rsquo;s actually needed. If block 3 produces garbage, you know exactly where to look.</p>
+    </div>
+    <div class="card tight">
+      <h4>The Assembly Line</h4>
+      <p>Each AI step does <strong>one</strong> specialized job. Don&rsquo;t build a generalist &mdash; one call for copywriting, another for reasoning, another for classification.</p>
+    </div>
+    <div class="card tight">
+      <h4>The Validation Chain</h4>
+      <p>Validate each step&rsquo;s output <strong>before</strong> chaining the next. Build step 1 &rarr; run it &rarr; confirm &rarr; build step 2 on real output. Never build the whole pipeline and test end-to-end first.</p>
+    </div>
+    <div class="card tight">
+      <h4>The Iteration Mindset</h4>
+      <p>There is no finished product with AI steps &mdash; they always evolve. Ship the proof-of-concept, get real feedback, expand. <strong>Perfectionism is the enemy of deployment.</strong></p>
+    </div>
+  </div>
+
+  <h4 style="margin-top:7mm">The Bike Method &mdash; roll out in phases</h4>
+  <div class="figure">
+    <!-- BIKE METHOD 4 PHASES -->
+    <svg width="540" height="140" viewBox="0 0 580 140" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Four rollout phases">
+      <g font-family="Inter">
+        <g><rect x="20" y="40" width="118" height="62" rx="12" fill="#eef0ff" stroke="#6366f1" stroke-width="2"/><text x="79" y="34" text-anchor="middle" font-size="9" font-weight="700" fill="#6366f1">PHASE 1</text><text x="79" y="68" text-anchor="middle" font-family="Fraunces" font-size="13" font-weight="600" fill="#16162b">Training</text><text x="79" y="86" text-anchor="middle" font-size="9" fill="#6b6b86">run by hand</text></g>
+        <g><rect x="160" y="40" width="118" height="62" rx="12" fill="#e7f6f3" stroke="#0d9488" stroke-width="2"/><text x="219" y="34" text-anchor="middle" font-size="9" font-weight="700" fill="#0d9488">PHASE 2</text><text x="219" y="68" text-anchor="middle" font-family="Fraunces" font-size="13" font-weight="600" fill="#16162b">Guided</text><text x="219" y="86" text-anchor="middle" font-size="9" fill="#6b6b86">review every output</text></g>
+        <g><rect x="300" y="40" width="118" height="62" rx="12" fill="#fdf0d9" stroke="#e08a16" stroke-width="2"/><text x="359" y="34" text-anchor="middle" font-size="9" font-weight="700" fill="#e08a16">PHASE 3</text><text x="359" y="68" text-anchor="middle" font-family="Fraunces" font-size="13" font-weight="600" fill="#16162b">Watched</text><text x="359" y="86" text-anchor="middle" font-size="9" fill="#6b6b86">monitor + alerts</text></g>
+        <g><rect x="440" y="40" width="118" height="62" rx="12" fill="#fde8f0" stroke="#e11d6b" stroke-width="2"/><text x="499" y="34" text-anchor="middle" font-size="9" font-weight="700" fill="#e11d6b">PHASE 4</text><text x="499" y="68" text-anchor="middle" font-family="Fraunces" font-size="13" font-weight="600" fill="#16162b">Hands-off</text><text x="499" y="86" text-anchor="middle" font-size="9" fill="#6b6b86">helmet on, ride</text></g>
+        <g fill="#cbb9a0"><polygon points="142,71 156,65 156,77"/><polygon points="282,71 296,65 296,77"/><polygon points="422,71 436,65 436,77"/></g>
+      </g>
+    </svg>
+    <div class="figcap">Even at 90% confidence, roll out 10% of volume first. Watch a week. Add 20% more.</div>
+  </div>
+
+  <div class="grid2">
+    <div class="callout teal" style="margin-top:0;">
+      <span class="lbl">The Intern Rule</span>
+      Treat the AI like a new intern: its <strong>own identity</strong> (own email, accounts, credentials &mdash; never yours), <strong>read-only by default</strong> until write access is earned, <strong>never impersonates you</strong> (signs off as &ldquo;[your name]&rsquo;s AI assistant&rdquo;), scoped permissions, full audit trail.
+    </div>
+    <div class="callout" style="margin-top:0;border-left-color:var(--rose);background:#fdf0f4;">
+      <span class="lbl" style="color:var(--rose)">The Kill Switch</span>
+      The kill switch matters as much as the launch button. If an automation constantly needs patches, produces low-quality output, or costs more to maintain than it saves &mdash; <strong>tear it down.</strong> Monitor everything that runs.
+    </div>
+  </div>
+
+  <p class="tm" style="margin-top:6mm">The Three Ms of AI&trade; is a trademark of Nate Herk. &copy; 2026 Nate Herk.</p>
+</div>
+</section>
+
+<!-- ======================= THE 4Cs ======================= -->
+<section class="sheet">
+<div class="page">
+  <div class="eyebrow"><span class="num">3</span> How to measure it</div>
+  <h2 class="title">The 4Cs &mdash; is your AIOS actually built?</h2>
+  <p class="lead section-intro">The 3Ms tell you how to think. The <strong>4Cs</strong> tell you whether you&rsquo;ve built something real. It&rsquo;s a structural scorecard out of 100 &mdash; 25 points per C &mdash; that answers &ldquo;is the AIOS built right?&rdquo; rather than &ldquo;is it capable?&rdquo;. In Servy you run it with <code>/audit</code>.</p>
+
+  <div class="figure">
+    <!-- 4Cs SCOREBOARD -->
+    <svg width="520" height="240" viewBox="0 0 520 240" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Four Cs scoreboard, 25 points each">
+      <g font-family="Inter">
+        <!-- Context -->
+        <g><rect x="20" y="20" width="232" height="92" rx="14" fill="#f1f0ff" stroke="#6366f1" stroke-width="2"/>
+          <text x="40" y="50" font-family="Fraunces" font-size="18" font-weight="600" fill="#4f46e5">Context</text>
+          <text x="40" y="72" font-size="10.5" fill="#3c3c5a">Knows the business &mdash;</text>
+          <text x="40" y="88" font-size="10.5" fill="#3c3c5a">identity, voice, decisions</text>
+          <text x="232" y="44" text-anchor="end" font-family="Fraunces" font-size="20" font-weight="700" fill="#6366f1">25</text>
+          <text x="232" y="60" text-anchor="end" font-size="9" fill="#6b6b86">pts</text></g>
+        <!-- Connections -->
+        <g><rect x="268" y="20" width="232" height="92" rx="14" fill="#e7f6f3" stroke="#0d9488" stroke-width="2"/>
+          <text x="288" y="50" font-family="Fraunces" font-size="18" font-weight="600" fill="#0d9488">Connections</text>
+          <text x="288" y="72" font-size="10.5" fill="#3c3c5a">Reaches your stuff &mdash;</text>
+          <text x="288" y="88" font-size="10.5" fill="#3c3c5a">7 universal data domains</text>
+          <text x="480" y="44" text-anchor="end" font-family="Fraunces" font-size="20" font-weight="700" fill="#0d9488">25</text>
+          <text x="480" y="60" text-anchor="end" font-size="9" fill="#6b6b86">pts</text></g>
+        <!-- Capabilities -->
+        <g><rect x="20" y="128" width="232" height="92" rx="14" fill="#fdf0d9" stroke="#e08a16" stroke-width="2"/>
+          <text x="40" y="158" font-family="Fraunces" font-size="18" font-weight="600" fill="#e08a16">Capabilities</text>
+          <text x="40" y="180" font-size="10.5" fill="#3c3c5a">Knows how to work &mdash;</text>
+          <text x="40" y="196" font-size="10.5" fill="#3c3c5a">skills + agents</text>
+          <text x="232" y="152" text-anchor="end" font-family="Fraunces" font-size="20" font-weight="700" fill="#e08a16">25</text>
+          <text x="232" y="168" text-anchor="end" font-size="9" fill="#6b6b86">pts</text></g>
+        <!-- Cadence -->
+        <g><rect x="268" y="128" width="232" height="92" rx="14" fill="#fde8f0" stroke="#e11d6b" stroke-width="2"/>
+          <text x="288" y="158" font-family="Fraunces" font-size="18" font-weight="600" fill="#e11d6b">Cadence</text>
+          <text x="288" y="180" font-size="10.5" fill="#3c3c5a">Runs without being asked &mdash;</text>
+          <text x="288" y="196" font-size="10.5" fill="#3c3c5a">schedules, hooks, rituals</text>
+          <text x="480" y="152" text-anchor="end" font-family="Fraunces" font-size="20" font-weight="700" fill="#e11d6b">25</text>
+          <text x="480" y="168" text-anchor="end" font-size="9" fill="#6b6b86">pts</text></g>
+      </g>
+    </svg>
+    <div class="figcap">100 points total. The audit also flags your top 3 gaps, ranked by leverage.</div>
+  </div>
+
+  <h3>What each C is scored on</h3>
+  <div class="grid2">
+    <div class="card tight">
+      <h4 style="color:var(--indigo)">Context &middot; 25</h4>
+      <ul class="clean">
+        <li>An operating manual exists and is substantive</li>
+        <li>Identity / role / voice captured</li>
+        <li>Persistent memory with multiple entries</li>
+        <li>Reference docs exist</li>
+        <li>Decisions are being logged</li>
+      </ul>
+    </div>
+    <div class="card tight">
+      <h4 style="color:var(--teal)">Connections &middot; 25</h4>
+      <p style="margin-bottom:1mm">Coverage of 7 universal data domains:</p>
+      <ul class="clean" style="font-size:9.5pt">
+        <li>Revenue · Customers · Calendar · Comms</li>
+        <li>Project/tasks · Meetings · Knowledge/files</li>
+      </ul>
+      <p class="muted" style="font-size:9pt">Plus: docs per tool, fresh auth, and at least one connection that can <strong>write</strong>, not just read.</p>
+    </div>
+    <div class="card tight">
+      <h4 style="color:var(--amber)">Capabilities &middot; 25</h4>
+      <ul class="clean">
+        <li>3+ skills installed &mdash; 10 pts</li>
+        <li>1+ skill <em>you</em> built &mdash; 10 pts</li>
+        <li>1+ agent defined &mdash; 5 pts</li>
+      </ul>
+    </div>
+    <div class="card tight">
+      <h4 style="color:var(--rose)">Cadence &middot; 25</h4>
+      <ul class="clean">
+        <li>1+ recurring/scheduled trigger &mdash; 10 pts</li>
+        <li>Recent activity (&le;30 days) &mdash; 10 pts</li>
+        <li>A populated templates folder &mdash; 5 pts</li>
+      </ul>
+    </div>
+  </div>
+
+  <h3>Your score is a stage</h3>
+  <table>
+    <tr><th>Score</th><th>Stage</th><th>What it feels like</th></tr>
+    <tr><td><strong>0&ndash;39</strong></td><td>Stage 0 &mdash; Foundation</td><td>The bones exist; it can&rsquo;t do much yet</td></tr>
+    <tr><td><strong>40&ndash;69</strong></td><td>Stage 1 &mdash; Built</td><td>Real context + a few capabilities; you reach for it</td></tr>
+    <tr><td><strong>70&ndash;89</strong></td><td>Stage 2 &mdash; Compounding</td><td>Knowledge and skills build on each other weekly</td></tr>
+    <tr><td><strong>90&ndash;100</strong></td><td>Stage 3 &mdash; Autonomous</td><td>It runs and evolves itself; you supervise</td></tr>
+  </table>
+  <div class="callout indigo">
+    <span class="lbl">Why &ldquo;leverage&rdquo; matters</span>
+    Not all gaps are equal. An AIOS that can reach <em>zero</em> of your tools is blind &mdash; that gap is weighted <strong>4&times;</strong>. A thin operating manual or no skills is <strong>2&ndash;3&times;</strong>. The audit ranks fixes by <em>points lost &times; multiplier</em> so you always work on what moves the needle most.
+  </div>
+</div>
+</section>
+
+<!-- ======================= BUILDING BLOCKS ======================= -->
+<section class="sheet">
+<div class="page">
+  <div class="eyebrow"><span class="num">4</span> The architecture</div>
+  <h2 class="title">The building blocks</h2>
+  <p class="lead section-intro">An AIOS is assembled from a handful of repeatable parts. You (the orchestrator model) sit in the middle; everything else is something you read, call, or delegate to.</p>
+
+  <div class="figure">
+    <!-- ARCHITECTURE MAP -->
+    <svg width="540" height="330" viewBox="0 0 540 330" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="AIOS architecture map">
+      <defs><radialGradient id="hub" cx="50%" cy="50%" r="60%"><stop offset="0" stop-color="#818cf8"/><stop offset="100%" stop-color="#4338ca"/></radialGradient></defs>
+      <!-- spokes -->
+      <g stroke="#d9d2c2" stroke-width="2">
+        <line x1="270" y1="165" x2="110" y2="60"/><line x1="270" y1="165" x2="270" y2="48"/><line x1="270" y1="165" x2="430" y2="60"/>
+        <line x1="270" y1="165" x2="70" y2="165"/><line x1="270" y1="165" x2="470" y2="165"/>
+        <line x1="270" y1="165" x2="110" y2="270"/><line x1="270" y1="165" x2="270" y2="282"/><line x1="270" y1="165" x2="430" y2="270"/>
+      </g>
+      <!-- hub -->
+      <circle cx="270" cy="165" r="52" fill="url(#hub)"/>
+      <text x="270" y="160" text-anchor="middle" font-family="Fraunces" font-size="15" font-weight="700" fill="#fff">Orchestrator</text>
+      <text x="270" y="178" text-anchor="middle" font-family="Inter" font-size="9.5" fill="#e0e7ff">(the model)</text>
+      <!-- nodes -->
+      <g font-family="Inter" font-size="10.5" text-anchor="middle" font-weight="600">
+        <g><rect x="58" y="34" width="104" height="44" rx="11" fill="#fff" stroke="#6366f1" stroke-width="2"/><text x="110" y="54" fill="#16162b">Skills</text><text x="110" y="69" font-size="8.5" font-weight="400" fill="#6b6b86">reusable SOPs</text></g>
+        <g><rect x="218" y="22" width="104" height="44" rx="11" fill="#fff" stroke="#6366f1" stroke-width="2"/><text x="270" y="42" fill="#16162b">Memory</text><text x="270" y="57" font-size="8.5" font-weight="400" fill="#6b6b86">across sessions</text></g>
+        <g><rect x="378" y="34" width="104" height="44" rx="11" fill="#fff" stroke="#6366f1" stroke-width="2"/><text x="430" y="54" fill="#16162b">Agents</text><text x="430" y="69" font-size="8.5" font-weight="400" fill="#6b6b86">isolated context</text></g>
+        <g><rect x="14" y="143" width="104" height="44" rx="11" fill="#fff" stroke="#0d9488" stroke-width="2"/><text x="66" y="163" fill="#16162b">Wiki</text><text x="66" y="178" font-size="8.5" font-weight="400" fill="#6b6b86">compounding knowledge</text></g>
+        <g><rect x="422" y="143" width="104" height="44" rx="11" fill="#fff" stroke="#0d9488" stroke-width="2"/><text x="474" y="163" fill="#16162b">Connections</text><text x="474" y="178" font-size="8.5" font-weight="400" fill="#6b6b86">CLI &gt; API &gt; MCP</text></g>
+        <g><rect x="58" y="252" width="104" height="44" rx="11" fill="#fff" stroke="#e08a16" stroke-width="2"/><text x="110" y="272" fill="#16162b">Teams</text><text x="110" y="287" font-size="8.5" font-weight="400" fill="#6b6b86">2&ndash;5 agents</text></g>
+        <g><rect x="218" y="260" width="104" height="44" rx="11" fill="#fff" stroke="#e11d6b" stroke-width="2"/><text x="270" y="280" fill="#16162b">Routines</text><text x="270" y="295" font-size="8.5" font-weight="400" fill="#6b6b86">cloud, scheduled</text></g>
+        <g><rect x="378" y="252" width="104" height="44" rx="11" fill="#fff" stroke="#e08a16" stroke-width="2"/><text x="430" y="272" fill="#16162b">Decisions</text><text x="430" y="287" font-size="8.5" font-weight="400" fill="#6b6b86">append-only log</text></g>
+      </g>
+    </svg>
+    <div class="figcap">Plus the <strong>multi-brain</strong> stack &mdash; the orchestrator routes sub-tasks to specialist models when they fit better.</div>
+  </div>
+
+  <div class="grid2">
+    <div class="card tight"><h4>Skills &mdash; reusable workflows</h4><p>Standard operating procedures for the AI, stored as <code>.claude/skills/&lt;name&gt;/SKILL.md</code>. Prompts you write once and use forever. A mature AIOS has 3+.</p></div>
+    <div class="card tight"><h4>Agents &mdash; isolated specialists</h4><p>Sub-models (<code>.claude/agents/&lt;name&gt;.md</code>) you delegate to for a clean context window, restricted tools, fire-and-return. Example: a <code>warden</code> that audits your wiki.</p></div>
+    <div class="card tight"><h4>Teams &mdash; parallel crews</h4><p>2&ndash;5 specialized agents that share a task list and talk peer-to-peer. Good for coordinated jobs (a video pipeline, a weekly capability build).</p></div>
+    <div class="card tight"><h4>Routines &mdash; proactive automation</h4><p>Tasks that run in the cloud on a schedule or event, <em>as you</em>, even with your laptop closed. This is how an AIOS evolves itself (Section 7).</p></div>
+    <div class="card tight"><h4>Multi-brain &mdash; the LLM router</h4><p>Not all models are equal. Route code review to one (never self-review), multimodal to another, live-web to a third. Use the cheapest brain that fits.</p></div>
+    <div class="card tight"><h4>Connections &mdash; CLI &gt; API &gt; MCP</h4><p>Everything the AIOS can reach, in priority order. A CLI is ~35&times; more token-efficient than the equivalent MCP &mdash; reach for it first.</p></div>
+    <div class="card tight"><h4>Knowledge wiki &mdash; memory that compounds</h4><p>Three layers that turn chat into durable, cross-linked knowledge (Section 6). The single biggest source of compounding leverage.</p></div>
+    <div class="card tight"><h4>Decisions log &mdash; the why</h4><p>An append-only <code>decisions/log.md</code>: every automation&rsquo;s scope, autonomy level, KPI, and rationale. The durable record of <em>why</em> you built what you built.</p></div>
+  </div>
+</div>
+</section>
+
+<!-- ======================= CORE SKILLS ======================= -->
+<section class="sheet">
+<div class="page">
+  <div class="eyebrow"><span class="num">5</span> The starter kit</div>
+  <h2 class="title">The four core skills</h2>
+  <p class="lead section-intro">Four skills carry you from empty repo to compounding system. Run them in this order; the first sets you up, the rest keep you growing.</p>
+
+  <div class="skillcard">
+    <div class="cmd">/onboard</div>
+    <div class="tagline">Day 1 &mdash; the setup wizard</div>
+    <p>Conducts a <strong>7-question intake interview</strong>, then scaffolds your Day-1 file set. You paste real writing samples (so it learns your voice), name your 90-day priorities, and point it at where your work lives.</p>
+    <div class="meta">
+      <span class="lbl">When</span><span>Day 1, or any time after editing your intake file (it&rsquo;s idempotent)</span>
+      <span class="lbl">Produces</span><span>About-me, business, priorities, voice samples, connections registry, and a filled operating manual (<code>CLAUDE.md</code>)</span>
+    </div>
+  </div>
+
+  <div class="skillcard">
+    <div class="cmd">/audit</div>
+    <div class="tagline">Day 7, then weekly &mdash; the Four-Cs gap report</div>
+    <p>Scores your AIOS out of 100 across Context, Connections, Capabilities, Cadence, then surfaces your <strong>top 3 gaps ranked by leverage</strong> &mdash; each with a concrete next step (a skill to build, a connection to wire, a decision to log).</p>
+    <div class="meta">
+      <span class="lbl">When</span><span>One week after onboarding, then weekly &mdash; watch the score climb</span>
+      <span class="lbl">Produces</span><span>A scoreboard, a strengths summary, 3 leverage-ranked fixes, and an optional saved snapshot for trend tracking</span>
+    </div>
+  </div>
+
+  <div class="skillcard">
+    <div class="cmd">/level-up</div>
+    <div class="tagline">Weekly ritual &mdash; the 3Ms interview</div>
+    <p>Walks you through the 3Ms each week to <strong>surface, scope, and ship one new automation</strong>. Mindset finds the candidate (ranked by leverage), Method scopes the winner (EAD, autonomy level, KPI), Machine builds it &mdash; defaulting to the simplest thing that works.</p>
+    <div class="meta">
+      <span class="lbl">When</span><span>Weekly (a Friday ritual works well). One run = one shipped artifact</span>
+      <span class="lbl">Produces</span><span>One dated <code>decisions/log.md</code> entry + one scaffolded artifact (a prompt, skill, agent, or routine)</span>
+    </div>
+  </div>
+
+  <div class="skillcard">
+    <div class="cmd">/skill-builder</div>
+    <div class="tagline">On demand &mdash; build, optimize, or audit a skill</div>
+    <p>Guides skill creation using official best practices, starting with a <strong>5-round Discovery Interview</strong> (goal &amp; name &rarr; trigger phrases &rarr; step-by-step process &rarr; inputs/outputs/deps &rarr; guardrails) <em>before</em> writing any files.</p>
+    <div class="meta">
+      <span class="lbl">When</span><span>Whenever <code>/level-up</code> decides the right artifact is a skill</span>
+      <span class="lbl">Produces</span><span>A complete <code>SKILL.md</code> with proper frontmatter + any supporting references, scripts, or templates</span>
+    </div>
+  </div>
+
+  <div class="callout teal">
+    <span class="lbl">The decision that comes first</span>
+    Before building anything, triage: <strong>does it run on its own?</strong> &rarr; routine. <strong>Does it need an isolated context or restricted tools?</strong> &rarr; agent. <strong>Is it a workflow we run together?</strong> &rarr; skill. Two pre-checks: deterministic no-judgment work &rarr; a plain script; a job another model does better &rarr; a multi-brain route.
+  </div>
+</div>
+</section>
+
+<!-- ======================= THE WIKI ======================= -->
+<section class="sheet">
+<div class="page">
+  <div class="eyebrow"><span class="num">6</span> Memory that compounds</div>
+  <h2 class="title">The knowledge wiki</h2>
+  <p class="lead section-intro">This is the part that makes an AIOS feel alive. Instead of knowledge vanishing into chat history, it graduates into a durable, cross-linked wiki that the AI owns and grows. Based on Andrej Karpathy&rsquo;s LLM-Wiki pattern.</p>
+
+  <div class="figure">
+    <!-- WIKI 3 LAYERS + LOOP -->
+    <svg width="540" height="290" viewBox="0 0 540 290" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Wiki three layers and the ingest query lint loop">
+      <g font-family="Inter">
+        <!-- layer 1 -->
+        <rect x="30" y="24" width="480" height="56" rx="12" fill="#fdf0d9" stroke="#e08a16" stroke-width="2"/>
+        <text x="50" y="48" font-family="Fraunces" font-size="14" font-weight="600" fill="#e08a16">knowledge/  &mdash;  raw sources</text>
+        <text x="50" y="68" font-size="10" fill="#6b6b86">Immutable. You curate. The AI reads, never rewrites. (Transcripts, PDFs, notes.)</text>
+        <!-- arrow -->
+        <polygon points="270,82 262,94 278,94" fill="#cbb9a0"/>
+        <!-- layer 2 -->
+        <rect x="30" y="100" width="480" height="56" rx="12" fill="#e7f6f3" stroke="#0d9488" stroke-width="2"/>
+        <text x="50" y="124" font-family="Fraunces" font-size="14" font-weight="600" fill="#0d9488">references/  &mdash;  the wiki</text>
+        <text x="50" y="144" font-size="10" fill="#6b6b86">Interpreted, cross-linked markdown. The AI creates &amp; updates pages here.</text>
+        <polygon points="270,158 262,170 278,170" fill="#9ccabf"/>
+        <!-- layer 3 -->
+        <rect x="30" y="176" width="480" height="56" rx="12" fill="#f1f0ff" stroke="#6366f1" stroke-width="2"/>
+        <text x="50" y="200" font-family="Fraunces" font-size="14" font-weight="600" fill="#4f46e5">CLAUDE.md + protocol  &mdash;  the schema</text>
+        <text x="50" y="220" font-size="10" fill="#6b6b86">The conventions that keep the AI disciplined as it writes.</text>
+        <!-- loop pills -->
+        <g text-anchor="middle">
+          <rect x="70" y="252" width="110" height="28" rx="14" fill="#6366f1"/><text x="125" y="270" fill="#fff" font-size="11" font-weight="700">1 · Ingest</text>
+          <rect x="215" y="252" width="110" height="28" rx="14" fill="#0d9488"/><text x="270" y="270" fill="#fff" font-size="11" font-weight="700">2 · Query</text>
+          <rect x="360" y="252" width="110" height="28" rx="14" fill="#e08a16"/><text x="415" y="270" fill="#fff" font-size="11" font-weight="700">3 · Lint</text>
+          <text x="197" y="271" fill="#9aa">→</text><text x="342" y="271" fill="#9aa">→</text>
+        </g>
+      </g>
+    </svg>
+    <div class="figcap">Three layers, one loop. Raw sources stay raw; meaning graduates upward.</div>
+  </div>
+
+  <h3>The loop</h3>
+  <div class="grid3">
+    <div class="card tight">
+      <h4 style="color:var(--indigo)">1 · Ingest</h4>
+      <p style="font-size:10pt">A source arrives &rarr; the AI reads it, discusses takeaways with you, writes/updates wiki pages, refreshes the index, registers the source, and logs the event.</p>
+    </div>
+    <div class="card tight">
+      <h4 style="color:var(--teal)">2 · Query</h4>
+      <p style="font-size:10pt">A question comes &rarr; read the index first, drill into pages, answer with citations &mdash; then <strong>file good answers back</strong> as new pages so knowledge compounds.</p>
+    </div>
+    <div class="card tight">
+      <h4 style="color:var(--amber)">3 · Lint</h4>
+      <p style="font-size:10pt">Periodically &rarr; hunt for contradictions, stale claims, orphans, and broken links. Reconcile or flag, then log the pass.</p>
+    </div>
+  </div>
+
+  <h3>Two files run the whole thing</h3>
+  <div class="grid2">
+    <div class="card tight"><h4><code>index.md</code> &mdash; the catalog</h4><p>Every page listed once with a one-line summary. The AI reads it <strong>first</strong> when answering, then drills in. A page not in the index is invisible.</p></div>
+    <div class="card tight"><h4><code>log.md</code> &mdash; the timeline</h4><p>Append-only, one line per event (<code>## [date] type | title</code>). Makes the wiki&rsquo;s history grep-able and tells the next session what just happened.</p></div>
+  </div>
+
+  <div class="callout indigo">
+    <span class="lbl">The one rule that makes it work</span>
+    The wiki is <strong>not a document dump</strong>. Raw files stay in <code>knowledge/</code>; only <em>interpreted</em> meaning graduates into <code>references/</code>. And lay links down liberally &mdash; the cross-links between pages are where the value lives.
+  </div>
+</div>
+</section>
+
+<!-- ======================= ROUTINES ======================= -->
+<section class="sheet">
+<div class="page">
+  <div class="eyebrow"><span class="num">7</span> Working while you sleep</div>
+  <h2 class="title">Routines &mdash; proactive cloud automation</h2>
+  <p class="lead section-intro">A routine is a saved task that runs on cloud infrastructure on a schedule or event &mdash; even with your laptop closed. It&rsquo;s the difference between a tool you pick up and a coworker who shows up. Routines are what get you to <strong>Cadence</strong>, the fourth C.</p>
+
+  <h3>Skill vs Agent vs Routine</h3>
+  <p>The same job can be a skill, an agent, or a routine. The difference is <strong>who starts it</strong> and <strong>where it runs</strong>.</p>
+  <table>
+    <tr><th>&nbsp;</th><th>Who starts it</th><th>Where it runs</th><th>Best for</th></tr>
+    <tr><td><strong>Skill</strong></td><td>You</td><td>In your conversation</td><td>A workflow you run together, interactively</td></tr>
+    <tr><td><strong>Agent</strong></td><td>You (delegated)</td><td>Its own isolated context</td><td>A messy job needing clean context or restricted tools</td></tr>
+    <tr><td><strong>Routine</strong></td><td><strong>Itself</strong> (schedule/event)</td><td><strong>The cloud, as you</strong></td><td>Work that should happen unattended, on a cadence</td></tr>
+  </table>
+
+  <h3>How a routine works</h3>
+  <p>Mental model: like hiring a contractor who clones your repo, works on a <code>claude/</code>-prefixed branch, pushes, and leaves &mdash; you review and decide what to merge. Each run clones fresh in an isolated environment, does the work, then the environment is destroyed. Actions happen <strong>as you</strong> (your commits, your accounts), and because it clones fresh, your operating manual is read every single run.</p>
+
+  <h3>Three ways to trigger one</h3>
+  <div class="grid3">
+    <div class="card tight"><h4>Schedule</h4><p style="font-size:10pt">Cron or natural language (min 1 hour). <em>&ldquo;Every weeknight 9pm, triage new issues.&rdquo;</em></p></div>
+    <div class="card tight"><h4>API</h4><p style="font-size:10pt">POST to a dedicated endpoint with a bearer token. <em>&ldquo;Alert &rarr; diagnose &rarr; open a fix PR.&rdquo;</em></p></div>
+    <div class="card tight"><h4>GitHub</h4><p style="font-size:10pt">Repo events &mdash; PRs, pushes, releases. <em>&ldquo;On every new PR, run my review checklist.&rdquo;</em></p></div>
+  </div>
+
+  <div class="callout" style="border-left-color:var(--rose);background:#fdf0f4;">
+    <span class="lbl" style="color:var(--rose)">The one gotcha: there&rsquo;s no .env in the cloud</span>
+    Your secrets file is gitignored, so a fresh clone won&rsquo;t have it. Put API keys in the cloud <strong>Environment</strong> (set once on the platform), and tell the prompt explicitly: <em>&ldquo;My key is an environment variable &mdash; use it directly, don&rsquo;t look for a .env file.&rdquo;</em>
+  </div>
+</div>
+</section>
+
+<!-- ======================= GETTING STARTED ======================= -->
+<section class="sheet">
+<div class="page">
+  <div class="eyebrow"><span class="num">8</span> Your first month</div>
+  <h2 class="title">Putting it together</h2>
+  <p class="lead section-intro">You don&rsquo;t build an AIOS in a day &mdash; you compound it. Here is the path from empty repo to a system that&rsquo;s starting to run itself.</p>
+
+  <div class="figure">
+    <!-- ROADMAP TIMELINE -->
+    <svg width="540" height="190" viewBox="0 0 540 190" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="First month roadmap">
+      <line x1="40" y1="95" x2="500" y2="95" stroke="#d9d2c2" stroke-width="3"/>
+      <g font-family="Inter" text-anchor="middle">
+        <g><circle cx="70" cy="95" r="15" fill="#6366f1"/><text x="70" y="100" fill="#fff" font-size="11" font-weight="700">1</text>
+          <text x="70" y="56" font-size="10" font-weight="700" fill="#4f46e5">DAY 1</text>
+          <text x="70" y="128" font-size="10" font-weight="600" fill="#16162b">/onboard</text>
+          <text x="70" y="144" font-size="8.5" fill="#6b6b86">set up context</text></g>
+        <g><circle cx="210" cy="95" r="15" fill="#0d9488"/><text x="210" y="100" fill="#fff" font-size="11" font-weight="700">2</text>
+          <text x="210" y="56" font-size="10" font-weight="700" fill="#0d9488">DAY 7</text>
+          <text x="210" y="128" font-size="10" font-weight="600" fill="#16162b">/audit</text>
+          <text x="210" y="144" font-size="8.5" fill="#6b6b86">find your gaps</text></g>
+        <g><circle cx="350" cy="95" r="15" fill="#e08a16"/><text x="350" y="100" fill="#fff" font-size="11" font-weight="700">3</text>
+          <text x="350" y="56" font-size="10" font-weight="700" fill="#e08a16">DAY 14</text>
+          <text x="350" y="128" font-size="10" font-weight="600" fill="#16162b">/level-up</text>
+          <text x="350" y="144" font-size="8.5" fill="#6b6b86">ship automation #1</text></g>
+        <g><circle cx="480" cy="95" r="15" fill="#e11d6b"/><text x="480" y="100" fill="#fff" font-size="11" font-weight="700">4</text>
+          <text x="480" y="56" font-size="10" font-weight="700" fill="#e11d6b">WEEKLY</text>
+          <text x="480" y="128" font-size="10" font-weight="600" fill="#16162b">repeat</text>
+          <text x="480" y="144" font-size="8.5" fill="#6b6b86">audit + level-up</text></g>
+      </g>
+    </svg>
+  </div>
+
+  <ol class="steps">
+    <li><strong>Day 1 &mdash; Onboard.</strong> Run <code>/onboard</code>. Answer the 7 questions honestly, paste real writing samples. You now have context: identity, voice, priorities, a connections registry.</li>
+    <li><strong>Day 7 &mdash; Audit.</strong> Run <code>/audit</code>. See your Four-Cs score and your top 3 leverage-ranked gaps. This is your to-do list, sorted by impact.</li>
+    <li><strong>Day 14 &mdash; Level up.</strong> Run <code>/level-up</code>. Pick one painful, frequent task and ship one automation &mdash; the simplest thing that works (probably a skill, maybe just a good prompt).</li>
+    <li><strong>Every week after.</strong> Audit to see the score climb, level-up to ship one more. Wire a connection when the audit says it&rsquo;s your biggest gap. Add a routine when a skill is something you keep running by hand.</li>
+  </ol>
+
+  <h3>The principles to keep on the wall</h3>
+  <div class="grid2">
+    <div class="callout indigo" style="margin-top:0"><span class="lbl">Boring is beautiful</span>Predictable beats clever. Use the least AI that solves the problem. Workflows beat agents.</div>
+    <div class="callout teal" style="margin-top:0"><span class="lbl">Fail fast, learn faster</span>Get to your first 10 mistakes safely. Ship the POC, iterate from real feedback.</div>
+    <div class="callout" style="margin-top:0"><span class="lbl">Start low on autonomy</span>Earn each level on the spectrum. Even at 90% confidence, roll out 10% first.</div>
+    <div class="callout" style="margin-top:0;border-left-color:var(--rose);background:#fdf0f4"><span class="lbl" style="color:var(--rose)">Knowledge compounds</span>File answers back into the wiki. The kill switch matters as much as the launch button.</div>
+  </div>
+
+  <div class="footer-note">
+    <strong>How to Build an AIOS</strong> &mdash; a field guide. Author: <strong>Luis Gerardo Rodríguez García</strong>. Built with Servy, a working personal AI Operating System. The 3Ms framework is by <strong>Nate Herk</strong> &mdash; <em>The Three Ms of AI&trade; is a trademark of Nate Herk, &copy; 2026.</em> &nbsp;|&nbsp; Generated 2026 · illustrations rendered as vector diagrams.
+  </div>
+</div>
+</section>
+
+</body>
+</html>
